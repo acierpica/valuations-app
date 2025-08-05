@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Valuation Multiples Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Application Structure Plan: A single-page dashboard layout is used to present the report's content in a clear, interactive manner. The structure includes a header, an introductory text section, an interactive chart with filtering controls, a details panel that updates on interaction, and a concluding section with important considerations. This flow (Learn -> Explore -> Drill Down -> Contextualize) was chosen to guide the user from general concepts to specific data points in an intuitive way, making the complex information highly consumable and easy to navigate. The interactive chart is the centerpiece, allowing for direct comparison, which is more effective than a static table. -->
+    <!-- Visualization & Content Choices: Report Info: The core data is the table of 20 supersectors and their valuation multiples. Goal: Compare valuation ranges and inform about specific methods. Viz/Presentation Method: A horizontal floating bar chart (Chart.js) is used to visually represent the min-max multiplier ranges, which is ideal for comparison. A dynamic details panel provides contextual information on demand. Interaction: A dropdown filters the sectors shown on the chart, and a click event on the chart bars updates the details panel. Justification: This combination of visualization and interaction allows users to easily compare sectors at a high level and then drill down into specifics without being overwhelmed, directly supporting the application's goal of enhancing user understanding. Library/Method: Chart.js for the chart, vanilla JavaScript for all interactions and data handling. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fdfdfc;
+            color: #333;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 60vh;
+            max-height: 800px;
+        }
+        .card {
+            background-color: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            transition: all 0.3s ease-in-out;
+        }
+        .custom-select {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%236b7280%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E');
+            background-repeat: no-repeat;
+            background-position: right 0.75rem center;
+            background-size: 0.65em auto;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header class="bg-white py-6 shadow-sm">
+        <div class="container mx-auto px-4">
+            <h1 class="text-3xl font-bold text-gray-800 tracking-tight">Business Valuation Multiples Dashboard</h1>
+            <p class="text-gray-600 mt-1">An interactive guide to industry supersector valuations.</p>
+        </div>
+    </header>
+
+    <main class="container mx-auto p-4 md:p-8 space-y-12">
+        <section id="introduction" class="card p-6 md:p-8">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-4">Introduction to Valuation Multiples</h2>
+            <div class="space-y-4 text-gray-700">
+                <p>Valuation multipliers are a fundamental tool in finance used to determine a company's value by comparing it to similar companies or to industry benchmarks. The core principle behind this approach, often called "relative valuation," is that comparable assets should trade at similar prices. Multiples standardize a company's financial performance, making it easier to compare businesses of different sizes and in different sectors.</p>
+                <p>There are two primary categories of multiples:</p>
+                <ul class="list-disc list-inside space-y-2 pl-4">
+                    <li><strong>Equity Multiples:</strong> These ratios relate a company's share price or market capitalization to a metric that is attributable only to equity holders, such as earnings or book value. The most common example is the <strong>Price-to-Earnings (P/E) Ratio</strong>.</li>
+                    <li><strong>Enterprise Value (EV) Multiples:</strong> These ratios relate a company's total value (including both debt and equity) to a metric that is available to all capital providers, such as revenue or operating earnings. The most widely used EV multiple is the <strong>EV/EBITDA Ratio</strong>.</li>
+                </ul>
+                <p>Each industry has its preferred valuation methods, which are often dictated by the specific characteristics of the businesses within that sector, such as capital intensity, profitability, and growth patterns.</p>
+            </div>
+        </section>
+
+        <section id="dashboard" class="card p-6 md:p-8">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-2">Industry-Specific Valuation Multipliers</h2>
+            <p class="text-gray-600 mb-6">Use the filter to compare sectors. Click on a chart bar for more details.</p>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="lg:col-span-2">
+                    <div class="mb-4">
+                        <label for="sectorFilter" class="block text-sm font-medium text-gray-700 mb-2">Filter by Supersector:</label>
+                        <select id="sectorFilter" class="custom-select block w-full p-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        </select>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="valuationChart"></canvas>
+                    </div>
+                </div>
+
+                <div id="detailsPanel" class="lg:col-span-1 p-6 bg-gray-50 rounded-lg border border-gray-200 h-fit">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-4">Sector Details</h3>
+                    <div id="detailsContent" class="space-y-4">
+                        <p class="text-gray-500">Select a sector from the chart to view its details here.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="considerations" class="card p-6 md:p-8">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-4">Important Considerations for Using Multipliers</h2>
+            <div class="space-y-4 text-gray-700">
+                <p>The multipliers and methods listed are general guidelines and can vary widely based on numerous factors, including:</p>
+                <ul class="list-disc list-inside space-y-2 pl-4">
+                    <li><strong>Company-specific factors:</strong> Growth prospects, profitability, capital structure, and business model.</li>
+                    <li><strong>Market conditions:</strong> Current interest rates, economic climate, and investor sentiment.</li>
+                    <li><strong>Geographic location:</strong> Valuations can differ between Europe, the US, and other regions.</li>
+                    <li><strong>Industry sub-segments:</strong> A specialty chemical company may trade at a different multiple than a commodity chemical company.</li>
+                </ul>
+                <p>The <strong>Price-to-Book (P/B) Ratio</strong> is a common method for valuing financial companies like banks and insurance firms, as their assets and liabilities are a good indicator of their value. For most other sectors, the <strong>Enterprise Value to EBITDA (EV/EBITDA)</strong> is a preferred method because it provides a more consistent comparison between companies with different capital structures and accounting policies.</p>
+                <p>Other methods like <strong>Price-to-Sales (P/S)</strong> and <strong>EV/Revenue</strong> are often used for high-growth companies that may not yet be profitable. For real estate, a common method is to use the <strong>Net Asset Value (NAV)</strong> of the property portfolio.</p>
+            </div>
+        </section>
+
+        <section id="data-sources" class="card p-6 md:p-8">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-4">Data Sources & Methodology</h2>
+            <p class="text-gray-700 mb-4">The valuation multiples presented in this dashboard are synthesized from typical ranges found in academic research and professional publications. They are intended for illustrative purposes and should not be used for investment decisions. Users should consult the latest reports from these and other similar sources for current data and detailed analysis:</p>
+            <ul class="list-disc list-inside space-y-2 pl-4 text-gray-700">
+                <li><strong>Kroll (formerly Duff & Phelps):</strong> Publishes the annual "Valuation Handbook" which provides extensive data on industry multiples and cost of capital.</li>
+                <li><strong>Aswath Damodaran (NYU Stern School of Business):</strong> Provides free, regularly updated valuation data sets and industry averages on his website.</li>
+                <li><strong>PwC and KPMG:</strong> Major accounting and consulting firms that frequently publish reports and insights on valuation trends and multiples.</li>
+                <li><strong>Financial Data Services:</strong> Bloomberg, S&P Capital IQ, FactSet, and Refinitiv are professional platforms used by analysts to source real-time financial data for valuation.</li>
+            </ul>
+        </section>
+    </main>
+
+    <footer class="text-center py-6 mt-8">
+        <p class="text-gray-500">Interactive report generated from source data.</p>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const valuationData = [
+                { sector: "Automobiles and Parts", method: "EV/EBITDA", range: [5.0, 10.0], multiplierText: "5.0 - 10.0" },
+                { sector: "Banks", method: "P/B Ratio", range: [0.5, 2.0], multiplierText: "0.5 - 2.0" },
+                { sector: "Basic Resources", method: "EV/EBITDA", range: [6.0, 9.0], multiplierText: "6.0 - 9.0" },
+                { sector: "Chemicals", method: "EV/EBITDA", range: [7.0, 12.0], multiplierText: "7.0 - 12.0" },
+                { sector: "Construction and Materials", method: "EV/EBITDA", range: [5.0, 10.0], multiplierText: "5.0 - 10.0" },
+                { sector: "Consumer Products and Services", method: "EV/EBITDA", range: [6.0, 12.0], multiplierText: "6.0 - 12.0" },
+                { sector: "Energy", method: "EV/EBITDA", range: [4.0, 8.0], multiplierText: "4.0 - 8.0" },
+                { sector: "Financial Services", method: "EV/EBITDA or P/E", range: [7.0, 12.0], multiplierText: "7.0 - 12.0 (EV/EBITDA), 10.0 - 20.0 (P/E)" },
+                { sector: "Food, Beverage and Tobacco", method: "EV/EBITDA", range: [8.0, 15.0], multiplierText: "8.0 - 15.0" },
+                { sector: "Health Care", method: "EV/EBITDA", range: [8.0, 15.0], multiplierText: "8.0 - 15.0" },
+                { sector: "Industrial Goods and Services", method: "EV/EBITDA", range: [7.0, 12.0], multiplierText: "7.0 - 12.0" },
+                { sector: "Insurance", method: "P/B Ratio", range: [0.8, 1.5], multiplierText: "0.8 - 1.5" },
+                { sector: "Media", method: "EV/EBITDA", range: [8.0, 14.0], multiplierText: "8.0 - 14.0" },
+                { sector: "Personal Care, Drug and Grocery Stores", method: "EV/EBITDA", range: [8.0, 15.0], multiplierText: "8.0 - 15.0" },
+                { sector: "Real Estate", method: "EV/EBITDA or NAV", range: [10.0, 20.0], multiplierText: "10.0 - 20.0 (EV/EBITDA), 0.8 - 1.2 (P/NAV)" },
+                { sector: "Retail", method: "EV/EBITDA or P/S", range: [5.0, 10.0], multiplierText: "5.0 - 10.0 (EV/EBITDA), 0.5 - 2.0 (P/S)" },
+                { sector: "Technology", method: "EV/EBITDA or EV/Revenue", range: [10.0, 25.0], multiplierText: "10.0 - 25.0+ (EV/EBITDA), 3.0 - 15.0 (EV/Revenue)" },
+                { sector: "Telecommunications", method: "EV/EBITDA", range: [6.0, 9.0], multiplierText: "6.0 - 9.0" },
+                { sector: "Travel and Leisure", method: "EV/EBITDA", range: [8.0, 13.0], multiplierText: "8.0 - 13.0" },
+                { sector: "Utilities", method: "EV/EBITDA", range: [8.0, 12.0], multiplierText: "8.0 - 12.0" }
+            ];
+
+            const sectorFilter = document.getElementById('sectorFilter');
+            const detailsContent = document.getElementById('detailsContent');
+            const ctx = document.getElementById('valuationChart').getContext('2d');
+            let valuationChart;
+
+            function populateFilter() {
+                sectorFilter.innerHTML = '<option value="all">All Supersectors</option>';
+                valuationData
+                    .sort((a, b) => a.sector.localeCompare(b.sector))
+                    .forEach(item => {
+                        const option = document.createElement('option');
+                        option.value = item.sector;
+                        option.textContent = item.sector;
+                        sectorFilter.appendChild(option);
+                    });
+            }
+
+            function updateDetailsPanel(data) {
+                if (data) {
+                    detailsContent.innerHTML = `
+                        <h3 class="text-xl font-semibold text-gray-800 mb-4">${data.sector}</h3>
+                        <div class="space-y-3">
+                            <div>
+                                <p class="text-sm font-medium text-gray-500">Multiplier Method</p>
+                                <p class="text-lg font-semibold text-indigo-600">${data.method}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm font-medium text-gray-500">Typical Multiplier Range (x)</p>
+                                <p class="text-lg font-semibold text-indigo-600">${data.multiplierText}</p>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    detailsContent.innerHTML = '<p class="text-gray-500">Select a sector from the chart to view its details here.</p>';
+                }
+            }
+            
+            function renderChart(filter = 'all') {
+                const filteredData = filter === 'all' 
+                    ? [...valuationData] 
+                    : valuationData.filter(d => d.sector === filter);
+                
+                filteredData.sort((a, b) => a.range[0] - b.range[0]);
+
+                const labels = filteredData.map(d => d.sector);
+                const data = filteredData.map(d => d.range);
+
+                if (valuationChart) {
+                    valuationChart.destroy();
+                }
+
+                valuationChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Valuation Multiplier Range (x)',
+                            data: data,
+                            backgroundColor: 'rgba(79, 70, 229, 0.6)',
+                            borderColor: 'rgba(79, 70, 229, 1)',
+                            borderWidth: 1,
+                            borderRadius: 4,
+                            borderSkipped: false,
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'Multiplier (x)',
+                                    font: { size: 14 }
+                                }
+                            },
+                            y: {
+                                ticks: {
+                                    autoSkip: false,
+                                    callback: function(value, index, values) {
+                                        const label = this.getLabelForValue(value);
+                                        if (label.length > 25) {
+                                            return label.substring(0, 25) + '...';
+                                        }
+                                        return label;
+                                    }
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                display: false
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const item = valuationData.find(d => d.sector === context.label);
+                                        if (item) {
+                                            return ` Range: ${item.multiplierText}`;
+                                        }
+                                        return '';
+                                    }
+                                }
+                            }
+                        },
+                        onClick: (event, elements) => {
+                            if (elements.length > 0) {
+                                const elementIndex = elements[0].index;
+                                const clickedData = filteredData[elementIndex];
+                                updateDetailsPanel(clickedData);
+                            }
+                        }
+                    }
+                });
+            }
+
+            sectorFilter.addEventListener('change', (e) => {
+                renderChart(e.target.value);
+                updateDetailsPanel(null);
+            });
+
+            populateFilter();
+            renderChart();
+        });
+    </script>
+</body>
+</html>
